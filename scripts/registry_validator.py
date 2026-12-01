@@ -64,6 +64,7 @@ def validate_registry(registry: dict[str, Any]) -> None:
         )
 
     seen_ids = set()
+    seen_bundle_identifiers = set()
 
     for index, app in enumerate(apps):
         prefix = f"apps[{index}]"
@@ -123,31 +124,44 @@ def validate_registry(registry: dict[str, Any]) -> None:
                     f"{prefix}.{field} must be a non-empty string"
                 )
 
+        if not isinstance(app["enabled"], bool):
+            raise RegistryValidationError(
+                f"{prefix}.enabled must be a boolean"
+            )
+
         expected_minimum_ios = app.get(
             "expected_minimum_ios_version"
         )
 
-        if expected_minimum_ios is not None:
-            if (
-                not isinstance(expected_minimum_ios, str)
-                or not expected_minimum_ios.strip()
-            ):
-                raise RegistryValidationError(
-                    f"{prefix}.expected_minimum_ios_version "
-                    "must be a non-empty string"
-                )
+        if app["enabled"] and (
+            not isinstance(expected_minimum_ios, str)
+            or not expected_minimum_ios.strip()
+        ):
+            raise RegistryValidationError(
+                f"{prefix}.expected_minimum_ios_version "
+                "is required for enabled apps and must be "
+                "a non-empty string"
+            )
+
+        if expected_minimum_ios is not None and (
+            not isinstance(expected_minimum_ios, str)
+            or not expected_minimum_ios.strip()
+        ):
+            raise RegistryValidationError(
+                f"{prefix}.expected_minimum_ios_version "
+                "must be a non-empty string"
+            )
 
         expected_app_version = app.get("expected_app_version")
 
-        if expected_app_version is not None:
-            if (
-                not isinstance(expected_app_version, str)
-                or not expected_app_version.strip()
-            ):
-                raise RegistryValidationError(
-                    f"{prefix}.expected_app_version "
-                    "must be a non-empty string"
-                )
+        if expected_app_version is not None and (
+            not isinstance(expected_app_version, str)
+            or not expected_app_version.strip()
+        ):
+            raise RegistryValidationError(
+                f"{prefix}.expected_app_version "
+                "must be a non-empty string"
+            )
 
         repository = app["repository"]
 
@@ -159,10 +173,16 @@ def validate_registry(registry: dict[str, Any]) -> None:
                 f"{prefix}.repository must use owner/repository format"
             )
 
-        if not isinstance(app["enabled"], bool):
-            raise RegistryValidationError(
-                f"{prefix}.enabled must be a boolean"
-            )
+        if app["enabled"]:
+            bundle_identifier = app["expected_bundle_identifier"]
+
+            if bundle_identifier in seen_bundle_identifiers:
+                raise RegistryValidationError(
+                    "Duplicate expected_bundle_identifier among "
+                    f"enabled apps: {bundle_identifier}"
+                )
+
+            seen_bundle_identifiers.add(bundle_identifier)
 
         selection = app["asset_selection"]
 
@@ -195,11 +215,10 @@ def validate_registry(registry: dict[str, Any]) -> None:
 
         icon_url = app.get("icon_url")
 
-        if icon_url is not None:
-            if (
-                not isinstance(icon_url, str)
-                or not icon_url.startswith("https://")
-            ):
-                raise RegistryValidationError(
-                    f"{prefix}.icon_url must be an HTTPS URL"
-                )
+        if icon_url is not None and (
+            not isinstance(icon_url, str)
+            or not icon_url.startswith("https://")
+        ):
+            raise RegistryValidationError(
+                f"{prefix}.icon_url must be an HTTPS URL"
+            )

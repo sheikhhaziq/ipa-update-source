@@ -31,6 +31,7 @@ VALID_REGISTRY = {
             "subtitle": "YTKACE for iOS",
             "localized_description": "YTKACE iOS app.",
             "expected_bundle_identifier": "com.google.ios.youtube",
+            "expected_minimum_ios_version": "17.0",
             "asset_selection": {
                 "include": "YTKACE_*_YouTube_*.ipa",
                 "exclude": ["*iOS16*"],
@@ -152,6 +153,60 @@ class RegistryValidatorTests(unittest.TestCase):
 
         with self.assertRaises(RegistryValidationError):
             validate_registry(registry)
+
+    def test_rejects_missing_minimum_ios_for_enabled_app(self):
+        registry = copy.deepcopy(VALID_REGISTRY)
+        del registry["apps"][0]["expected_minimum_ios_version"]
+
+        with self.assertRaises(RegistryValidationError):
+            validate_registry(registry)
+
+    def test_rejects_empty_minimum_ios_for_enabled_app(self):
+        registry = copy.deepcopy(VALID_REGISTRY)
+        registry["apps"][0]["expected_minimum_ios_version"] = ""
+
+        with self.assertRaises(RegistryValidationError):
+            validate_registry(registry)
+
+    def test_rejects_non_string_minimum_ios(self):
+        registry = copy.deepcopy(VALID_REGISTRY)
+        registry["apps"][0]["expected_minimum_ios_version"] = 17
+
+        with self.assertRaises(RegistryValidationError):
+            validate_registry(registry)
+
+    def test_allows_disabled_app_without_minimum_ios(self):
+        registry = copy.deepcopy(VALID_REGISTRY)
+        registry["apps"][0]["enabled"] = False
+        del registry["apps"][0]["expected_minimum_ios_version"]
+
+        validate_registry(registry)
+
+    def test_rejects_duplicate_bundle_identifiers_for_enabled_apps(self):
+        registry = copy.deepcopy(VALID_REGISTRY)
+
+        second_app = copy.deepcopy(registry["apps"][0])
+        second_app["id"] = "another-app"
+        second_app["name"] = "Another App"
+        second_app["repository"] = "example/another-app"
+
+        registry["apps"].append(second_app)
+
+        with self.assertRaises(RegistryValidationError):
+            validate_registry(registry)
+
+    def test_allows_duplicate_bundle_identifier_when_app_disabled(self):
+        registry = copy.deepcopy(VALID_REGISTRY)
+
+        second_app = copy.deepcopy(registry["apps"][0])
+        second_app["id"] = "disabled-app"
+        second_app["name"] = "Disabled App"
+        second_app["repository"] = "example/disabled-app"
+        second_app["enabled"] = False
+
+        registry["apps"].append(second_app)
+
+        validate_registry(registry)
 
 
 if __name__ == "__main__":
