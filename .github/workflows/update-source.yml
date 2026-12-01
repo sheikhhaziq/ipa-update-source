@@ -1,0 +1,52 @@
+
+name: Update AltStore Source
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-altstore-source
+  cancel-in-progress: false
+
+jobs:
+  update-source:
+    name: Validate and update source
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Generate and validate source
+        run: python -m scripts.generate_source
+
+      - name: Commit and push source changes
+        run: |
+          git add repo.json
+
+          if git diff --cached --quiet; then
+            echo "Source is already up to date."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git commit -m "chore: update AltStore source"
+          git push origin HEAD:main
