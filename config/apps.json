@@ -1,0 +1,30 @@
+
+{
+  "schema_version": 1,
+  "source": {
+    "name": "IPA Update Source",
+    "identifier": "com.sheikhhaziq.ipa-update-source",
+    "website": "https://github.com/sheikhhaziq/ipa-update-source",
+    "subtitle": "Updates for selected iOS apps",
+    "description": "A community-maintained catalogue of iOS app releases."
+  },
+  "apps": [
+    {
+      "id": "ytkace",
+      "name": "YTKACE",
+      "repository": "itzzace/ytkace",
+      "enabled": true,
+      "developer_name": "itzzace",
+      "subtitle": "YTKACE for iOS",
+      "localized_description": "YTKACE iOS app distributed through GitHub Releases.",
+      "expected_bundle_identifier": "com.google.ios.youtube",
+      "expected_minimum_ios_version": "17.0",
+      "asset_selection": {
+        "include": "YTKACE_*_YouTube_*.ipa",
+        "exclude": [
+          "*iOS16*"
+        ]
+      }
+    }
+  ]
+}
