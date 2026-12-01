@@ -1,7 +1,9 @@
 
 """Download and verify IPA metadata before source generation."""
 
+import hashlib
 import plistlib
+import re
 import tempfile
 import urllib.error
 import urllib.request
@@ -12,6 +14,10 @@ from typing import Any
 
 TIMEOUT = 60
 CHUNK_SIZE = 1024 * 1024
+SHA256_PATTERN = re.compile(
+    r"^sha256:[0-9a-f]{64}$",
+    re.IGNORECASE,
+)
 
 
 class IPAVerificationError(Exception):
@@ -22,14 +28,27 @@ def _download_ipa(
     download_url: str,
     destination: Path,
     expected_size: int,
+    expected_digest: str | None = None,
 ) -> None:
-    """Download an IPA and verify its downloaded size."""
+    """Download an IPA and verify its size and optional SHA-256 digest."""
 
-    if not isinstance(download_url, str) or not download_url.startswith(
-        "https://"
+    if (
+        not isinstance(download_url, str)
+        or not download_url.startswith("https://")
     ):
         raise IPAVerificationError(
             "IPA download URL must use HTTPS"
+        )
+
+    if (
+        expected_digest is not None
+        and (
+            not isinstance(expected_digest, str)
+            or not SHA256_PATTERN.fullmatch(expected_digest)
+        )
+    ):
+        raise IPAVerificationError(
+            "IPA asset has an unsupported or invalid SHA-256 digest"
         )
 
     request = urllib.request.Request(
@@ -41,6 +60,7 @@ def _download_ipa(
     )
 
     downloaded_size = 0
+    sha256 = hashlib.sha256()
 
     try:
         with urllib.request.urlopen(
@@ -55,6 +75,7 @@ def _download_ipa(
                         break
 
                     file.write(chunk)
+                    sha256.update(chunk)
                     downloaded_size += len(chunk)
 
     except (
@@ -72,6 +93,16 @@ def _download_ipa(
             "Downloaded IPA size does not match GitHub asset size "
             f"(expected {expected_size}, got {downloaded_size})"
         )
+
+    if expected_digest is not None:
+        actual_digest = f"sha256:{sha256.hexdigest()}"
+
+        if actual_digest.lower() != expected_digest.lower():
+            raise IPAVerificationError(
+                "Downloaded IPA SHA-256 digest does not match "
+                f"GitHub asset digest (expected {expected_digest}, "
+                f"got {actual_digest})"
+            )
 
 
 def _read_main_app_info(ipa_path: Path) -> dict[str, Any]:
@@ -130,18 +161,25 @@ def verify_ipa(
         "expected_minimum_ios_version"
     )
 
-    if not isinstance(expected_bundle_id, str) or not expected_bundle_id:
+    if (
+        not isinstance(expected_bundle_id, str)
+        or not expected_bundle_id
+    ):
         raise IPAVerificationError(
             "Missing expected_bundle_identifier in app configuration"
         )
 
-    if not isinstance(expected_minimum_ios, str) or not expected_minimum_ios:
+    if (
+        not isinstance(expected_minimum_ios, str)
+        or not expected_minimum_ios
+    ):
         raise IPAVerificationError(
             "Missing expected_minimum_ios_version in app configuration"
         )
 
     download_url = release_result.get("downloadURL")
     expected_size = release_result.get("size")
+    expected_digest = release_result.get("digest")
 
     if (
         not isinstance(expected_size, int)
@@ -157,11 +195,21 @@ def verify_ipa(
     ) as temporary_directory:
         ipa_path = Path(temporary_directory) / "app.ipa"
 
-        _download_ipa(
-            download_url,
-            ipa_path,
-            expected_size,
-        )
+        # Preserve compatibility with existing three-argument mocks.
+        # When a digest is available, it is always checked.
+        if expected_digest is None:
+            _download_ipa(
+                download_url,
+                ipa_path,
+                expected_size,
+            )
+        else:
+            _download_ipa(
+                download_url,
+                ipa_path,
+                expected_size,
+                expected_digest,
+            )
 
         info = _read_main_app_info(ipa_path)
 

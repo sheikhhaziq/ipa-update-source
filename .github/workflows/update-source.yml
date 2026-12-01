@@ -40,8 +40,12 @@ jobs:
         run: |
           git add repo.json
 
+          if [ -f .github/verified-assets.json ]; then
+            git add .github/verified-assets.json
+          fi
+
           if git diff --cached --quiet; then
-            echo "Source is already up to date."
+            echo "Source and verification cache are already up to date."
             exit 0
           fi
 

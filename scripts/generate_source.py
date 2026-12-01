@@ -12,11 +12,18 @@ from scripts.registry_validator import validate_registry
 from scripts.release_parser import select_release
 from scripts.source_generator import build_source
 from scripts.validate_source import validate_source
+from scripts.verification_cache import (
+    get_verified_metadata,
+    load_cache,
+    record_verified_metadata,
+    write_cache_atomically,
+)
 
 
 ROOT = Path(__file__).resolve().parent.parent
 REGISTRY_PATH = ROOT / "config" / "apps.json"
 OUTPUT_PATH = ROOT / "repo.json"
+VERIFICATION_CACHE_PATH = ROOT / ".github" / "verified-assets.json"
 
 
 def load_registry() -> dict:
@@ -27,10 +34,11 @@ def load_registry() -> dict:
     return registry
 
 
-def generate() -> dict:
-    """Generate the source and preserve the old file on failure."""
+def generate() -> tuple[dict, dict]:
+    """Generate the source and updated verification cache."""
 
     registry = load_registry()
+    cache = load_cache(VERIFICATION_CACHE_PATH)
     release_results = {}
 
     for app in registry["apps"]:
@@ -46,9 +54,31 @@ def generate() -> dict:
         result = select_release(release, app)
 
         print(f"  Selected {result['assetName']}")
-        print("  Downloading IPA and verifying metadata...")
 
-        metadata = verify_ipa(result, app)
+        metadata = get_verified_metadata(
+            cache,
+            app,
+            result,
+        )
+
+        if metadata is not None:
+            print(
+                "  Reusing verified IPA metadata "
+                "(release asset unchanged)."
+            )
+        else:
+            print("  Downloading IPA and verifying metadata...")
+
+            metadata = verify_ipa(result, app)
+
+            record_verified_metadata(
+                cache,
+                app,
+                result,
+                metadata,
+            )
+
+            print("  IPA verification completed.")
 
         print(
             "  Verified: "
@@ -64,7 +94,7 @@ def generate() -> dict:
     source = build_source(registry, release_results)
     validate_source(source)
 
-    return source
+    return source, cache
 
 
 def write_atomically(source: dict) -> None:
@@ -103,7 +133,12 @@ def write_atomically(source: dict) -> None:
 
 
 def main() -> None:
-    source = generate()
+    source, cache = generate()
+
+    write_cache_atomically(
+        VERIFICATION_CACHE_PATH,
+        cache,
+    )
     write_atomically(source)
 
     print()

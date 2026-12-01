@@ -56,5 +56,7 @@ def select_release(
         "downloadURL": asset["browser_download_url"],
         "size": asset["size"],
         "assetName": asset["name"],
+        "asset_id": asset.get("id"),
+        "digest": asset.get("digest"),
         "releaseURL": release["html_url"],
     }
