@@ -4,18 +4,18 @@
     "ytkace": {
       "fingerprint": {
         "repository": "itzzace/ytkace",
-        "asset_id": 876432987,
-        "digest": "sha256:6f12f3fe82c502b6b31543a9ab62ecf1de3fdb6d5a92f224a0d9b4ba3631345b",
-        "size": 146182910,
-        "download_url": "https://github.com/itzzace/ytkace/releases/download/v1.2.2/YTKACE_1.2.2_YouTube_21.50.4.ipa",
+        "asset_id": 917689703,
+        "digest": "sha256:064272d041311f8c13a121dd0aeb674176642dc7207cbe826044bded28018375",
+        "size": 146933347,
+        "download_url": "https://github.com/itzzace/ytkace/releases/download/v1.3.0/YTKACE_1.3.0_YouTube_21.51.1.ipa",
         "expected_bundle_identifier": "com.google.ios.youtube",
         "expected_minimum_ios_version": "17.0",
         "expected_app_version": null
       },
       "metadata": {
         "bundle_identifier": "com.google.ios.youtube",
-        "app_version": "21.50.4",
-        "build_version": "21.50.4",
+        "app_version": "21.51.1",
+        "build_version": "21.51.1",
         "minimum_ios_version": "17.0"
       }
     }
